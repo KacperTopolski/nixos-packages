@@ -1,0 +1,42 @@
+From 74bbbf380e14b52f2a4a635fea166c5395786c5a Mon Sep 17 00:00:00 2001
+From: Kacper Topolski <kacpertopolski@op.pl>
+Date: Mon, 16 Jun 2025 19:20:37 +0200
+Subject: [PATCH] Fix CTRL+C/V behaviour
+
+---
+ src/vte.cc | 20 ++++++++++++++++++++
+ 1 file changed, 20 insertions(+)
+
+diff --git a/src/vte.cc b/src/vte.cc
+index 3fc4d8fa..79c6b151 100644
+--- a/src/vte.cc
++++ b/src/vte.cc
+@@ -5263,6 +5263,26 @@ Terminal::widget_key_press(vte::platform::KeyEvent const& event)
+ 		}
+ 	}
+
++        /* Hacky check for CTRL+C */
++        if (!handled && (event.matches(GDK_KEY_c, GDK_CONTROL_MASK) || event.matches(GDK_KEY_C, GDK_CONTROL_MASK))) {
++                if (vte_terminal_get_has_selection(m_terminal)) {
++                        vte_terminal_copy_clipboard_format(m_terminal, VTE_FORMAT_TEXT);
++                        handled = true;
++                }
++        }
++
++        /* Hacky check for CTRL+V */
++        if (!handled && (event.matches(GDK_KEY_v, GDK_CONTROL_MASK) || event.matches(GDK_KEY_V, GDK_CONTROL_MASK))) {
++                vte_terminal_paste_clipboard(m_terminal);
++                handled = true;
++        }
++
++        /* Check if we should unselect */
++        if (!(keyval == GDK_KEY_Shift_L || keyval == GDK_KEY_Control_L || keyval == GDK_KEY_Alt_L ||
++              keyval == GDK_KEY_Shift_R || keyval == GDK_KEY_Control_R || keyval == GDK_KEY_Alt_R)) {
++                vte_terminal_unselect_all(m_terminal);
++        }
++
+ 	/* Let the input method at this one first. */
+ 	if (!steal && m_input_enabled) {
+                 // FIXMEchpe FIXMEgtk4: update IM position? im_set_cursor_location()
+--
+2.49.0
